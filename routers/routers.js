@@ -16,6 +16,12 @@ export const routers = [{
     titleKey: 'nav.routers.parts',
     to: '/admin/parts'
   },
+  {
+    icon: 'mdi-file-document-alert-outline',
+    titleKey: 'nav.routers.qualityCases',
+    to: '/admin/quality-cases',
+    permission: 17
+  },
   // profile
   {
     icon: 'mdi-cog-outline',

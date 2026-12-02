@@ -19,6 +19,14 @@ $ npm run generate
 
 For detailed explanation on how things work, check out the [documentation](https://nuxtjs.org).
 
+## Claims and complaints
+
+The `/admin/quality-cases` page requires permission 17. In the backend project,
+apply the claims/complaints schema migration and the quality-cases route
+migration; the latter grants the route to roles with permission 17 without
+changing existing route grants. Master data and CoPQ category mappings must be
+populated before use. The CoPQ report is calculated from the source records.
+
 ## Special Directories
 
 You can create the following extra directories, some of which have special behaviors. Only `pages` is required; you can delete them if you don't want to use their functionality.

@@ -50,7 +50,26 @@ export const config = {
     updateTaskInBatch: host + '/MMS_BE/api/task/updateTaskInBatch.php',
     uploadMedia: host + '/MMS_BE/api/task/uploadMedia.php',
     getInitialData: host + '/MMS_BE/api/task/getInitialData.php',
-    getTask: host + '/MMS_BE/api/task/getTask.php'
+    getTask: host + '/MMS_BE/api/task/getTask.php',
+    getClaims: host + '/MMS_BE/api/claims/getClaims.php',
+    getClaim: host + '/MMS_BE/api/claims/getClaim.php',
+    createClaim: host + '/MMS_BE/api/claims/createClaim.php',
+    updateClaim: host + '/MMS_BE/api/claims/updateClaim.php',
+    deleteClaim: host + '/MMS_BE/api/claims/deleteClaim.php',
+    getClaimMasterData: host + '/MMS_BE/api/claims/getMasterData.php',
+    createRecovery: host + '/MMS_BE/api/claims/createRecovery.php',
+    updateRecovery: host + '/MMS_BE/api/claims/updateRecovery.php',
+    deleteRecovery: host + '/MMS_BE/api/claims/deleteRecovery.php',
+    getComplaints: host + '/MMS_BE/api/complaints/getComplaints.php',
+    getComplaint: host + '/MMS_BE/api/complaints/getComplaint.php',
+    createComplaint: host + '/MMS_BE/api/complaints/createComplaint.php',
+    updateComplaint: host + '/MMS_BE/api/complaints/updateComplaint.php',
+    deleteComplaint: host + '/MMS_BE/api/complaints/deleteComplaint.php',
+    getComplaintMasterData: host + '/MMS_BE/api/complaints/getMasterData.php',
+    createFinance: host + '/MMS_BE/api/complaints/createFinance.php',
+    updateFinance: host + '/MMS_BE/api/complaints/updateFinance.php',
+    deleteFinance: host + '/MMS_BE/api/complaints/deleteFinance.php',
+    getCopqReport: host + '/MMS_BE/api/reports/getCopqReport.php'
   }
 };
 
@@ -120,6 +139,15 @@ export const APIPOST = async (endpoint, data, token, download) => {
       Authorization: `Bearer ${token}`
     },
     ...(download ? { responseType: 'blob' } : {})
+  });
+};
+
+export const APIPOSTJSON = async (endpoint, data, token) => {
+  const url = config.apiUrl[endpoint];
+  return await API.post(url, data, {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
   });
 };
 

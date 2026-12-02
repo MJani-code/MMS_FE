@@ -15,7 +15,7 @@
           </v-list-item-title>
         </v-list-item>
         <v-list-item
-          v-for="(item, index) in routers"
+          v-for="(item, index) in visibleRouters"
           :key="index"
           router
           :to="item.to"
@@ -113,6 +113,15 @@ export default {
     };
   },
   computed: {
+    visibleRouters() {
+      return this.routers.filter(
+        (item) =>
+          !item.permission ||
+          this.$store.state.permissions.some(
+            (permission) => Number(permission) === item.permission
+          )
+      );
+    },
     loading() {
       return this.$store.state.loading;
     }
