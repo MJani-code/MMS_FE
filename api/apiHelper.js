@@ -69,7 +69,23 @@ export const config = {
     createFinance: host + '/MMS_BE/api/complaints/createFinance.php',
     updateFinance: host + '/MMS_BE/api/complaints/updateFinance.php',
     deleteFinance: host + '/MMS_BE/api/complaints/deleteFinance.php',
-    getCopqReport: host + '/MMS_BE/api/reports/getCopqReport.php'
+    getCopqReport: host + '/MMS_BE/api/reports/getCopqReport.php',
+    getNextIntlProtocolSeq:
+      host + '/MMS_BE/api/intlclaims/getNextProtocolSeq.php',
+    getIntlClaims: host + '/MMS_BE/api/intlclaims/getIntlClaims.php',
+    getIntlClaim: host + '/MMS_BE/api/intlclaims/getIntlClaim.php',
+    createIntlClaim: host + '/MMS_BE/api/intlclaims/createIntlClaim.php',
+    updateIntlClaim: host + '/MMS_BE/api/intlclaims/updateIntlClaim.php',
+    deleteIntlClaim: host + '/MMS_BE/api/intlclaims/deleteIntlClaim.php',
+    getIntlClaimMasterData: host + '/MMS_BE/api/intlclaims/getMasterData.php',
+    getIntlExchangeRates: host + '/MMS_BE/api/intlclaims/getExchangeRates.php',
+    saveIntlExchangeRate: host + '/MMS_BE/api/intlclaims/saveExchangeRate.php',
+    createIntlDocument: host + '/MMS_BE/api/intlclaims/createDocument.php',
+    updateIntlDocument: host + '/MMS_BE/api/intlclaims/updateDocument.php',
+    deleteIntlDocument: host + '/MMS_BE/api/intlclaims/deleteDocument.php',
+    createIntlLiability: host + '/MMS_BE/api/intlclaims/createLiability.php',
+    updateIntlLiability: host + '/MMS_BE/api/intlclaims/updateLiability.php',
+    deleteIntlLiability: host + '/MMS_BE/api/intlclaims/deleteLiability.php'
   }
 };
 

@@ -36,7 +36,7 @@ export default {
   position: fixed;
   top: 70px;
   right: 10px;
-  z-index: 10;
+  z-index: 1005;
   display: flex;
   flex-direction: column;
   gap: 0px;

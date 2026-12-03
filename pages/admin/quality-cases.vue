@@ -8,11 +8,13 @@
       <v-tabs v-model="tab">
         <v-tab>{{ $t('quality.claims') }}</v-tab>
         <v-tab>{{ $t('quality.complaints') }}</v-tab>
+        <v-tab>{{ $t('intl.title') }}</v-tab>
         <v-tab>{{ $t('quality.report') }}</v-tab>
       </v-tabs>
       <v-tabs-items v-model="tab">
         <v-tab-item eager><CaseList type="claim" /></v-tab-item>
         <v-tab-item eager><CaseList type="complaint" /></v-tab-item>
+        <v-tab-item eager><IntlClaimList /></v-tab-item>
         <v-tab-item>
           <v-row class="mt-2" align="center">
             <v-col cols="12" sm="4"
@@ -70,10 +72,11 @@
 
 <script>
 import CaseList from '@/components/pages/quality/CaseList.vue';
+import IntlClaimList from '@/components/pages/quality/IntlClaimList.vue';
 import { APIGET } from '@/api/apiHelper';
 
 export default {
-  components: { CaseList },
+  components: { CaseList, IntlClaimList },
   data() {
     const now = new Date();
     const year = now.getFullYear();
