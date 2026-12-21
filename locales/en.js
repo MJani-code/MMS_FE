@@ -62,7 +62,17 @@ export default {
     liabilities: 'Liable parties',
     liability: 'Liable party',
     amountRequired: 'Enter the amount in HUF or EUR.',
+    confirmFinanceHandover:
+      'Hand this claim over to finance? A protocol number will be assigned if it does not already have one.',
+    statuses: {
+      open: 'Open',
+      in_progress: 'In progress',
+      done: 'Done',
+      finance_handover: 'Handed over to finance',
+      closed: 'Closed'
+    },
     fields: {
+      status: 'Status',
       protocolTypeId: 'Protocol number type',
       protocolSeq: 'Protocol running sequence',
       protocolSubSeq: 'Protocol sub-sequence',
@@ -82,6 +92,7 @@ export default {
       eventDateTypeId: 'Event date type',
       invoiceFulfillmentDate: 'Invoice fulfilment date',
       resultId: 'Investigation result',
+      reasonId: 'Investigation result reason',
       investigationText: 'Investigation text',
       amountHuf: 'Amount (HUF)',
       amountEur: 'Amount (EUR)',

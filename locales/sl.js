@@ -62,7 +62,17 @@ export default {
     liabilities: 'Odgovorne stranke',
     liability: 'Odgovorna stranka',
     amountRequired: 'Vnesite znesek v HUF ali EUR.',
+    confirmFinanceHandover:
+      'Predati zahtevek financam? Če zapisnik še nima številke, bo ta zdaj dodeljena.',
+    statuses: {
+      open: 'Odprto',
+      in_progress: 'V teku',
+      done: 'Končano',
+      finance_handover: 'Predano financam',
+      closed: 'Zaprto'
+    },
     fields: {
+      status: 'Status',
       protocolTypeId: 'Vrsta številke zapisnika',
       protocolSeq: 'Tekoča zaporedna številka zapisnika',
       protocolSubSeq: 'Podštevilka zapisnika',
@@ -82,6 +92,7 @@ export default {
       eventDateTypeId: 'Vrsta datuma dogodka',
       invoiceFulfillmentDate: 'Datum izpolnitve računa',
       resultId: 'Rezultat preiskave',
+      reasonId: 'Razlog za rezultat preiskave',
       investigationText: 'Besedilo preiskave',
       amountHuf: 'Znesek (HUF)',
       amountEur: 'Znesek (EUR)',

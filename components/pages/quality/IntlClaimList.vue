@@ -40,6 +40,16 @@
         />
       </v-col>
       <v-col cols="12" sm="3" md="2">
+        <v-select
+          v-model="filters.reasonId"
+          :items="master.investigationReasons || []"
+          item-text="shortHu"
+          item-value="id"
+          :label="$t('intl.fields.reasonId')"
+          clearable
+        />
+      </v-col>
+      <v-col cols="12" sm="3" md="2">
         <v-text-field
           v-model="filters.sapCode"
           :label="$t('intl.fields.sapCode')"
@@ -81,13 +91,7 @@
         }}</v-btn>
       </v-col>
     </v-row>
-    <v-btn
-      color="primary"
-      class="mb-4 mr-2"
-      :loading="protocolSeqLoading"
-      :disabled="protocolSeqLoading"
-      @click="openCreate"
-    >
+    <v-btn color="primary" class="mb-4 mr-2" @click="openCreate">
       {{ $t('quality.newCase') }}
     </v-btn>
     <v-btn class="mb-4" outlined @click="openRates">{{
@@ -107,6 +111,18 @@
       <template #[`item.protocol`]="{ item }">{{
         protocolNumber(item)
       }}</template>
+      <template #[`item.status`]="{ item }">
+        <v-select
+          :key="`${item.intlClaimId}-${statusSelectVersion}`"
+          :value="item.status"
+          :items="statusOptions"
+          :aria-label="$t('intl.fields.status')"
+          :disabled="statusSaving || statusConfirmOpen"
+          dense
+          hide-details
+          @change="changeStatus(item, $event)"
+        />
+      </template>
       <template #[`item.amountHuf`]="{ item }">{{
         formatAmount(item.amountHuf, 0)
       }}</template>
@@ -144,6 +160,22 @@
         >
       </template>
     </v-data-table>
+
+    <v-dialog v-model="statusConfirmOpen" max-width="500" persistent>
+      <v-card>
+        <v-card-title>{{ $t('intl.fields.status') }}</v-card-title>
+        <v-card-text>{{ $t('intl.confirmFinanceHandover') }}</v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn text @click="cancelStatusChange">{{
+            $t('common.cancel')
+          }}</v-btn>
+          <v-btn color="primary" @click="confirmStatusChange">{{
+            $t('common.yes')
+          }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <v-dialog v-model="formOpen" max-width="1000" persistent scrollable>
       <v-card>
@@ -187,6 +219,51 @@
                 />
               </v-col>
             </v-row>
+            <template v-if="!editing">
+              <div class="d-flex align-center mt-4">
+                <h3>{{ $t('intl.liabilities') }}</h3>
+                <v-spacer />
+                <v-btn small color="primary" @click="addCreateLiability">
+                  {{ $t('quality.add') }}
+                </v-btn>
+              </div>
+              <v-row
+                v-for="liability in createLiabilities"
+                :key="liability.key"
+                align="center"
+              >
+                <v-col cols="12" sm="6">
+                  <v-select
+                    v-model="liability.partnerId"
+                    :items="master.partners || []"
+                    item-text="displayName"
+                    item-value="id"
+                    :label="$t('quality.partner')"
+                    :rules="[required]"
+                  />
+                </v-col>
+                <v-col cols="10" sm="5">
+                  <v-text-field
+                    v-model="liability.percent"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    :label="$t('intl.fields.percent')"
+                    :rules="[required]"
+                  />
+                </v-col>
+                <v-col cols="2" sm="1">
+                  <v-btn
+                    icon
+                    :aria-label="$t('quality.delete')"
+                    @click="removeCreateLiability(liability.key)"
+                  >
+                    <v-icon>mdi-delete</v-icon>
+                  </v-btn>
+                </v-col>
+              </v-row>
+            </template>
           </v-form>
         </v-card-text>
         <v-card-actions>
@@ -255,7 +332,7 @@
               </thead>
               <tbody>
                 <tr v-for="doc in detail.documents" :key="doc.documentId">
-                  <td>{{ doc.fullNumber }}</td>
+                  <td>{{ doc.fullNumber || '—' }}</td>
                   <td>{{ doc.documentType }}</td>
                   <td>
                     <v-icon small>{{
@@ -503,7 +580,7 @@ const fields = [
     text: 'code',
     required: true
   },
-  { key: 'protocolSeq', type: 'number', required: true, disabled: true },
+  { key: 'protocolSeq', type: 'number', disabled: true },
   { key: 'protocolSubSeq', type: 'number' },
   { key: 'protocolYear', type: 'number', required: true },
   { key: 'handlerId', options: 'handlers', text: 'name', required: true },
@@ -537,6 +614,12 @@ const fields = [
     text: 'shortHu',
     required: true
   },
+  {
+    key: 'reasonId',
+    options: 'investigationReasons',
+    text: 'shortHu',
+    required: true
+  },
   { key: 'investigationText', textarea: true },
   { key: 'amountHuf', type: 'number' },
   { key: 'amountEur', type: 'number' },
@@ -565,6 +648,7 @@ export default {
         serviceType: null,
         financeStatusId: null,
         resultId: null,
+        reasonId: null,
         sapCode: '',
         awbNumber: '',
         protocolYear: '',
@@ -574,7 +658,10 @@ export default {
       appliedFilters: {},
       loading: false,
       saving: false,
-      protocolSeqLoading: false,
+      statusSaving: false,
+      statusConfirmOpen: false,
+      pendingStatusItem: null,
+      statusSelectVersion: 0,
       formOpen: false,
       detailsOpen: false,
       documentOpen: false,
@@ -583,6 +670,8 @@ export default {
       editing: false,
       form: {},
       initialForm: {},
+      createLiabilities: [],
+      nextCreateLiabilityKey: 0,
       documentForm: {},
       liabilityForm: {},
       rateForm: { rateDate: today(), eurHuf: '' },
@@ -592,9 +681,19 @@ export default {
     };
   },
   computed: {
+    statusOptions() {
+      return ['open', 'in_progress', 'done', 'finance_handover', 'closed'].map(
+        (value) => ({ value, text: this.$t(`intl.statuses.${value}`) })
+      );
+    },
     headers() {
       return [
         { text: this.$t('intl.protocol'), value: 'protocol', sortable: false },
+        {
+          text: this.$t('intl.fields.status'),
+          value: 'status',
+          sortable: false
+        },
         {
           text: this.$t('intl.fields.handlerId'),
           value: 'handlerName',
@@ -676,6 +775,9 @@ export default {
       }).format(Number(amount));
     },
     protocolNumber(item) {
+      if (item.protocolSeq === null || item.protocolSeq === undefined) {
+        return '—';
+      }
       return `${item.protocolTypeCode ?? ''}${item.protocolSeq ?? ''}/${
         item.protocolYear ?? ''
       }`;
@@ -729,23 +831,45 @@ export default {
         this.formFields.map(({ key }) => [key, source[key] ?? null])
       );
     },
-    async openCreate() {
-      if (this.protocolSeqLoading) return;
-      this.protocolSeqLoading = true;
+    openCreate() {
+      this.editing = false;
+      this.createLiabilities = [];
+      this.nextCreateLiabilityKey = 0;
+      this.form = this.blankForm();
+      this.formOpen = true;
+      this.$nextTick(() => this.$refs.caseForm?.resetValidation());
+    },
+    changeStatus(item, status) {
+      this.statusSelectVersion++;
+      if (status === item.status || this.statusSaving) return;
+      if (status === 'finance_handover') {
+        this.pendingStatusItem = item;
+        this.statusConfirmOpen = true;
+      } else {
+        this.saveStatus(item, status);
+      }
+    },
+    cancelStatusChange() {
+      this.statusConfirmOpen = false;
+      this.pendingStatusItem = null;
+    },
+    confirmStatusChange() {
+      const item = this.pendingStatusItem;
+      this.cancelStatusChange();
+      this.saveStatus(item, 'finance_handover');
+    },
+    async saveStatus(item, status) {
+      this.statusSaving = true;
       try {
-        const nextSequence = await this.request(
-          APIGET,
-          'getNextIntlProtocolSeq',
-          null
-        );
-        this.editing = false;
-        this.form = this.blankForm({ protocolSeq: nextSequence.protocolSeq });
-        this.formOpen = true;
-        this.$nextTick(() => this.$refs.caseForm?.resetValidation());
+        await this.request(APIPUT, 'updateIntlClaim', {
+          intlClaimId: item.intlClaimId,
+          status
+        });
+        await this.loadList();
       } catch (error) {
         this.notify(error);
       } finally {
-        this.protocolSeqLoading = false;
+        this.statusSaving = false;
       }
     },
     openEdit(item) {
@@ -764,6 +888,18 @@ export default {
         if (result[key] === '') result[key] = null;
       });
       return result;
+    },
+    addCreateLiability() {
+      this.createLiabilities.push({
+        key: this.nextCreateLiabilityKey++,
+        partnerId: null,
+        percent: null
+      });
+    },
+    removeCreateLiability(key) {
+      this.createLiabilities = this.createLiabilities.filter(
+        (liability) => liability.key !== key
+      );
     },
     async saveCase() {
       if (this.saving || !this.$refs.caseForm.validate()) return;
@@ -785,6 +921,11 @@ export default {
       } else if (payload.amountHuf === null && payload.amountEur === null) {
         this.notify(new Error(this.$t('intl.amountRequired')));
         return;
+      }
+      if (!this.editing) {
+        payload.liabilities = this.createLiabilities.map(
+          ({ partnerId, percent }) => ({ partnerId, percent })
+        );
       }
       this.saving = true;
       try {

@@ -63,7 +63,17 @@ export default {
     liabilities: 'Felelős felek',
     liability: 'Felelős fél',
     amountRequired: 'Add meg az összeget HUF-ban vagy EUR-ban.',
+    confirmFinanceHandover:
+      'Biztosan átadod az ügyet a pénzügynek? Ha még nincs jegyzőkönyv-sorszáma, most kiosztásra kerül.',
+    statuses: {
+      open: 'Nyitott',
+      in_progress: 'Folyamatban',
+      done: 'Kész',
+      finance_handover: 'Pénzügynek átadva',
+      closed: 'Lezárt'
+    },
     fields: {
+      status: 'Státusz',
       protocolTypeId: 'Jegyzőkönyv sorszám típusa',
       protocolSeq: 'Jegyzőkönyv futó sorszám',
       protocolSubSeq: 'Jegyzőkönyv alsorszám',
@@ -83,6 +93,7 @@ export default {
       eventDateTypeId: 'Esemény dátumának típusa',
       invoiceFulfillmentDate: 'Számla teljesítési dátuma',
       resultId: 'Vizsgálat eredménye',
+      reasonId: 'Vizsgálat eredményének indoka',
       investigationText: 'Vizsgálat szövege',
       amountHuf: 'Összeg (HUF)',
       amountEur: 'Összeg (EUR)',
