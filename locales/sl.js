@@ -50,6 +50,21 @@ export default {
     unknownStatus: 'Neznan status',
     deleteConfirm: 'Ali res zelite izbrisati?',
     filterPanel: 'Filtri',
+    mobile: {
+      openStatus: 'Odpri naloge',
+      close: 'Nazaj',
+      done: 'Končano',
+      details: 'Fotografije in več podrobnosti',
+      sort: 'Razvrsti',
+      sortDirection: 'Smer razvrščanja',
+      selected: 'Izbranih: {count}',
+      clearSelection: 'Počisti izbor',
+      selectTask: 'Izberi nalogo {id}',
+      total: 'Skupaj: {count}',
+      perPage: 'Na stran',
+      from: 'Od',
+      to: 'Do'
+    },
     downloadTig: 'Preuzmi TIG',
     downloadTasks: 'Preuzmi naloge',
     download: {
@@ -109,12 +124,7 @@ export default {
       itemAlreadyInList: 'Ta element je ze na seznamu'
     },
     filters: {
-      allItems: 'Vsi elementi',
-      adminActive: 'Aktivno v adminu',
-      adminInactive: 'Nedejavno v adminu',
       all: 'Vse',
-      hasSerial: 'Ima serial',
-      noSerial: 'Brez seriala',
       type: 'Vrsta',
       zip: 'Postna stevilka',
       city: 'Mesto',

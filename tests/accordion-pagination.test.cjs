@@ -11,6 +11,15 @@ const Vuex = require('vuex');
 
 Vue.use(Vuex);
 
+const vuetifyComponents = {
+  'vuetify/lib/components/VExpansionPanel': {
+    VExpansionPanel: { name: 'VExpansionPanel' },
+    VExpansionPanelContent: { name: 'VExpansionPanelContent' }
+  },
+  'vuetify/lib/components/VCard': { VCard: { name: 'VCard' } },
+  'vuetify/lib/components/VDialog': { VDialog: { name: 'VDialog' } }
+};
+
 function loadModule(filename, overrides = {}) {
   const file = path.join(__dirname, '..', filename);
   const source = fs.readFileSync(file, 'utf8');
@@ -25,12 +34,182 @@ function loadModule(filename, overrides = {}) {
   vm.runInThisContext(`(function (require, module, exports) { ${code}\n})`, {
     filename: file
   })(
-    (name) => (name in overrides ? overrides[name] : require(name)),
+    (name) =>
+      name in overrides
+        ? overrides[name]
+        : name in vuetifyComponents
+          ? vuetifyComponents[name]
+          : require(name),
     module,
     module.exports
   );
   return module.exports;
 }
+
+test('dynamic Vuetify wrappers are registered locally for production builds', () => {
+  const accordion = loadModule('components/Fields/AccordionField.vue').default;
+  const table = loadModule('components/Fields/TableField.vue', {
+    './TableExpandedField.vue': {},
+    './MobileTaskFilters.vue': {}
+  }).default;
+  assert.ok(accordion.components.VExpansionPanel);
+  assert.ok(accordion.components.VExpansionPanelContent);
+  assert.ok(table.components.VDialog);
+  assert.ok(table.components.VCard);
+});
+
+test('mobile history follows the status, task and filter navigation', () => {
+  const component = loadModule('pages/admin/tasks.vue', {
+    '@/mixins/taskMixin.js': { taskMixin: {} },
+    '../../components/Fields/AccordionField.vue': {},
+    '@/components/BounceLoader.vue': {}
+  }).default;
+  const page = {
+    ...component.data(),
+    mobileHistorySession: 'test',
+    ...component.methods
+  };
+  const entries = [{ key: 'router-key' }];
+  let index = 0;
+  let pendingStep = 0;
+  const originalWindow = global.window;
+  global.window = {
+    location: { href: 'https://example.test/admin/tasks' },
+    history: {
+      get state() {
+        return entries[index];
+      },
+      pushState(state) {
+        entries.splice(index + 1, entries.length, state);
+        index++;
+      },
+      go(step) {
+        assert.equal(pendingStep, 0);
+        pendingStep = step;
+      }
+    }
+  };
+  const navigate = (step) => {
+    index += step;
+    page.handleMobileHistory({ state: entries[index] });
+  };
+  const finishBack = () => {
+    const step = pendingStep;
+    pendingStep = 0;
+    navigate(step);
+  };
+
+  try {
+    page.openMobileStatus('1');
+    page.openMobileTask(42);
+    assert.equal(window.history.state.key, 'router-key');
+    assert.equal(page.mobileTaskId, 42);
+
+    page.closeMobileSubpage();
+    page.closeMobileSubpage();
+    page.openMobileFilters();
+    assert.equal(pendingStep, -1);
+    assert.equal(page.mobileFiltersOpen, false);
+    finishBack();
+    assert.equal(page.mobileStatusId, '1');
+    assert.equal(page.mobileTaskId, null);
+
+    navigate(1);
+    assert.equal(page.mobileTaskId, 42);
+    navigate(-1);
+    page.closeMobileStatus();
+    finishBack();
+    assert.equal(page.mobileStatusId, null);
+    assert.equal(page.renderedMobileStatusId, '1');
+
+    navigate(1);
+    navigate(1);
+    assert.equal(page.mobileTaskId, 42);
+    navigate(-1);
+    page.openMobileFilters();
+    assert.equal(page.mobileFiltersOpen, true);
+    navigate(-1);
+    assert.equal(page.mobileFiltersOpen, false);
+    navigate(1);
+    assert.equal(page.mobileFiltersOpen, true);
+    page.closeMobileHistory(2);
+    finishBack();
+    assert.equal(page.mobileStatusId, null);
+  } finally {
+    global.window = originalWindow;
+  }
+});
+
+test('a restored task closes if it is missing after loading', async () => {
+  const component = loadModule('components/Fields/TableField.vue', {
+    './TableExpandedField.vue': {},
+    './MobileTaskFilters.vue': {}
+  }).default;
+  const table = new Vue({
+    ...component,
+    propsData: {
+      mobile: true,
+      mobileTaskId: 42,
+      isLoading: true,
+      statusId: '1',
+      tasks: [],
+      headers: [],
+      statuses: [],
+      allowedStatuses: [],
+      locationTypes: [],
+      companies: [],
+      taskTypes: [],
+      responsibles: [],
+      priorities: []
+    }
+  });
+  let closed = false;
+  table.$on('close-mobile-task', () => {
+    closed = true;
+  });
+  table.validateMobileTask();
+  assert.equal(closed, false);
+  table.isLoading = false;
+  await Vue.nextTick();
+  assert.equal(closed, true);
+});
+
+test('browser back flushes pending mobile filters', async () => {
+  const component = loadModule('components/Fields/TableField.vue', {
+    './TableExpandedField.vue': {},
+    './MobileTaskFilters.vue': {}
+  }).default;
+  const table = new Vue({
+    ...component,
+    propsData: {
+      mobile: true,
+      mobileFiltersOpen: true,
+      statusId: '1',
+      tasks: [],
+      headers: [],
+      statuses: [],
+      allowedStatuses: [],
+      locationTypes: [],
+      companies: [],
+      taskTypes: [],
+      responsibles: [],
+      priorities: []
+    }
+  });
+  const updates = [];
+  table.$on('update:filters', (filters) => updates.push(filters));
+  table.updateMobileFilter({ key: 'city', value: 'Budapest' });
+  table.mobileFiltersOpen = false;
+  await Vue.nextTick();
+  assert.deepEqual(updates, [{ city: 'Budapest' }]);
+  const originalWindow = global.window;
+  global.window = { removeEventListener() {} };
+  try {
+    table.$destroy();
+  } finally {
+    global.window = originalWindow;
+  }
+});
 
 function deferred() {
   let resolve;
@@ -64,6 +243,134 @@ function response(ids, count = ids.length) {
     }
   };
 }
+
+test('mobile task cards keep selection by id and sort using server options', () => {
+  const component = loadModule('components/Fields/TableField.vue', {
+    './TableExpandedField.vue': {},
+    './MobileTaskFilters.vue': {}
+  }).default;
+  const table = new Vue({
+    ...component,
+    propsData: {
+      mobile: true,
+      statusId: '1',
+      tasks: [{ id: 1 }, { id: 2 }],
+      headers: [],
+      statuses: [],
+      allowedStatuses: [],
+      locationTypes: [],
+      companies: [],
+      taskTypes: [],
+      responsibles: [],
+      priorities: []
+    }
+  });
+  const sorts = [];
+  table.$on('update:sort', (sort) => sorts.push(sort));
+  table.selectMobileTask({ id: 1 }, true);
+  table.selectMobileTask({ id: 1 }, true);
+  assert.equal(table.selected.length, 1);
+  assert.equal(table.isTaskSelected({ id: 1 }), true);
+  table.selectMobileTask({ id: 1 }, false);
+  assert.equal(table.selected.length, 0);
+  table.changeMobileSort('city');
+  table.toggleMobileSort();
+  assert.deepEqual(sorts, [
+    { sortBy: 'city', sortDesc: false },
+    { sortBy: 'city', sortDesc: true }
+  ]);
+});
+
+test('mobile filter dialog exposes supported filterable fields and clears selects', () => {
+  const component = loadModule(
+    'components/Fields/MobileTaskFilters.vue'
+  ).default;
+  const filters = new Vue({
+    ...component,
+    propsData: {
+      headers: [
+        { value: 'city', filterable: true },
+        { value: 'priorityId', filterable: true },
+        { value: 'createdAt', filterable: true },
+        { value: 'name', filterable: true },
+        { value: 'serial', filterable: false }
+      ],
+      filters: {},
+      priorities: [],
+      taskTypes: [],
+      locationTypes: [],
+      companies: []
+    }
+  });
+  assert.deepEqual(
+    filters.filterHeaders.map((header) => header.value),
+    ['city', 'priorityId', 'createdAt']
+  );
+  const changes = [];
+  filters.$on('change', (change) => changes.push(change));
+  filters.change('city', null);
+  filters.change('priorityId', null);
+  assert.deepEqual(changes, [
+    { key: 'city', value: '' },
+    { key: 'priorityId', value: [] }
+  ]);
+  filters.$destroy();
+});
+
+test('mobile details load Direct4Me photos when opened and reset between tasks', () => {
+  const component = loadModule('components/Fields/TableField.vue', {
+    './TableExpandedField.vue': {},
+    './MobileTaskFilters.vue': {}
+  }).default;
+  const task = {
+    id: 1,
+    box_id: 42,
+    status_exohu_id: 2,
+    lockers: [{ brand: 'Direct4Me' }]
+  };
+  const table = new Vue({
+    ...component,
+    propsData: {
+      mobile: true,
+      statusId: '2',
+      tasks: [task],
+      headers: [],
+      statuses: [],
+      allowedStatuses: [],
+      locationTypes: [],
+      companies: [],
+      taskTypes: [],
+      responsibles: [],
+      priorities: []
+    }
+  });
+  const calls = [];
+  table.$store = { dispatch: (...args) => calls.push(args) };
+  let openedTask = null;
+  let closed = false;
+  table.$on('open-mobile-task', (id) => {
+    openedTask = id;
+    table.mobileTaskId = id;
+  });
+  table.$on('close-mobile-task', () => {
+    closed = true;
+    table.mobileTaskId = null;
+  });
+  table.openMobileTask(task);
+  assert.equal(openedTask, 1);
+  table.toggleMobileDetails();
+  assert.equal(table.mobileDetailsOpen, true);
+  assert.deepEqual(calls, [
+    ['task/tasks/getD4meLocationPhotos', { boxId: 42, taskId: 1, statusId: 2 }]
+  ]);
+  table.toggleMobileDetails();
+  assert.equal(calls.length, 1);
+  table.toggleMobileDetails();
+  table.closeMobileTask();
+  assert.equal(closed, true);
+  assert.equal(table.mobileDetailsOpen, false);
+  assert.equal(table.mobileTaskId, null);
+});
 
 test('a later page response cannot be overwritten by an older request', async () => {
   const requests = [];
