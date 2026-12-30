@@ -166,6 +166,21 @@ export default {
     unknownStatus: 'Ismeretlen státusz',
     deleteConfirm: 'Biztosan törölni szeretnéd?',
     filterPanel: 'Szűrők',
+    mobile: {
+      openStatus: 'Megbízások megnyitása',
+      close: 'Vissza',
+      done: 'Kész',
+      details: 'Fotók és további részletek',
+      sort: 'Rendezés',
+      sortDirection: 'Rendezés iránya',
+      selected: '{count} kijelölve',
+      clearSelection: 'Kijelölés törlése',
+      selectTask: '{id} megbízás kijelölése',
+      total: 'Összesen: {count}',
+      perPage: 'Oldalanként',
+      from: 'Kezdete',
+      to: 'Vége'
+    },
     downloadTig: 'TIG letöltés',
     downloadTasks: 'Megbízások letöltése',
     download: {
@@ -225,12 +240,7 @@ export default {
       itemAlreadyInList: 'Ez az elem már szerepel a listában'
     },
     filters: {
-      allItems: 'Összes tétel',
-      adminActive: 'Adminban aktív',
-      adminInactive: 'Adminban nem aktív',
       all: 'Összes',
-      hasSerial: 'Van serial',
-      noSerial: 'Nincs serial',
       type: 'Típus',
       zip: 'Zip',
       city: 'Település',
