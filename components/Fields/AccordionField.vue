@@ -3,7 +3,7 @@
     class="accordion"
     :style="'borderLeft: 4px solid' + statusColor"
   >
-    <v-expansion-panel-header @click="handleHeaderClick">
+    <v-expansion-panel-header>
       {{ title }}
       <span class="text-left ml-2">{{ serverItemsLength }}</span>
     </v-expansion-panel-header>
@@ -28,6 +28,7 @@
         @update:page="handlePageChange"
         @update:items-per-page="handleItemsPerPageChange"
         @update:sort="handleSortChange"
+        @update:filters="handleFiltersChange"
         @updateLockerData="updateLockerData"
         @bulkUpdateLockerData="bulkUpdateLockerData"
         @addFee="addFee"
@@ -53,6 +54,7 @@ export default {
   props: {
     title: String,
     statusId: [String, Number],
+    isExpanded: Boolean,
     statusColor: {
       type: String,
       default: '#ccc'
@@ -73,12 +75,11 @@ export default {
     priorities: Array
   },
   data: () => ({
-    isExpanded: false,
-    hasLoadedOnce: false,
     page: 1,
     itemsPerPage: 10,
     sortBy: null,
-    sortDesc: false
+    sortDesc: false,
+    filters: {}
   }),
   computed: {
     ...mapGetters('task/tasks', ['getTasksForStatus', 'isStatusLoading']),
@@ -90,24 +91,32 @@ export default {
 
     isLoading() {
       return this.isStatusLoading(this.statusId);
-    }
-  },
-  methods: {
-    handleHeaderClick() {
-      this.$nextTick(() => {
-        const willBeExpanded = !this.isExpanded;
-        this.isExpanded = willBeExpanded;
-
-        // Load tasks only when the accordion is opened (lazy load per panel).
-        if (
-          willBeExpanded &&
-          !this.$store.getters['task/tasks/getFilters'].searchText
-        ) {
-          this.loadTasksForStatus();
-        }
-      });
     },
 
+    searchText() {
+      return this.$store.getters['task/tasks/getFilters'].searchText;
+    },
+
+    dataRevision() {
+      return this.$store.state.task.tasks.dataRevision;
+    }
+  },
+  watch: {
+    isExpanded(expanded) {
+      if (expanded) this.loadTasksForStatus();
+    },
+    searchText() {
+      this.page = 1;
+      if (this.isExpanded) this.loadTasksForStatus();
+    },
+    dataRevision() {
+      if (this.isExpanded) this.loadTasksForStatus();
+    }
+  },
+  mounted() {
+    if (this.isExpanded) this.loadTasksForStatus();
+  },
+  methods: {
     async loadTasksForStatus() {
       const result = await this.$store.dispatch('task/tasks/fetchTask', {
         statusId: this.statusId,
@@ -115,28 +124,35 @@ export default {
         itemsPerPage: this.itemsPerPage,
         sortBy: this.sortBy,
         sortDesc: this.sortDesc,
-        searchText: this.$store.getters['task/tasks/getFilters'].searchText
+        filters: this.filters
       });
 
       if (result.success) {
-        this.hasLoadedOnce = true;
+        const lastPage = Math.max(
+          1,
+          Math.ceil(result.totalCount / this.itemsPerPage)
+        );
+        if (this.page > lastPage) {
+          this.page = lastPage;
+          return this.loadTasksForStatus();
+        }
         this.$emit('tasksLoaded', {
           statusId: this.statusId,
           tasks: this.loadedTasks
         });
-      } else {
+      } else if (!result.stale) {
         this.showNotification('error', result.message);
       }
     },
 
     async refreshTasks() {
-      this.hasLoadedOnce = false;
       if (this.isExpanded) {
         await this.loadTasksForStatus();
       }
     },
 
     async handlePageChange(newPage) {
+      if (this.page === newPage) return;
       this.page = newPage;
       if (this.isExpanded) {
         await this.loadTasksForStatus();
@@ -144,6 +160,7 @@ export default {
     },
 
     async handleItemsPerPageChange(newItemsPerPage) {
+      if (this.itemsPerPage === newItemsPerPage) return;
       this.itemsPerPage = newItemsPerPage;
       this.page = 1;
       if (this.isExpanded) {
@@ -161,15 +178,21 @@ export default {
       }
     },
 
-    async updateTask(payload) {
-      const result = await this.$store.dispatch('task/tasks/updateTask', {
-        ...payload,
-        statusId: this.statusId
-      });
-      if (!result.success) {
-        this.showNotification('error', result.message);
-      }
+    async handleFiltersChange(filters) {
+      this.filters = filters;
+      this.page = 1;
+      if (this.isExpanded) await this.loadTasksForStatus();
     },
+
+    // async updateTask(payload) {
+    //   const result = await this.$store.dispatch('task/tasks/updateTask', {
+    //     ...payload,
+    //     statusId: this.statusId
+    //   });
+    //   if (!result.success) {
+    //     this.showNotification('error', result.message);
+    //   }
+    // },
 
     async addFee(payload) {
       const result = await this.$store.dispatch('task/tasks/addFee', {
