@@ -108,7 +108,12 @@ export const state = () => ({
   isLoadingStatuses: false,
   loadingStatus: {}, // { [statusId]: boolean }
   loadingDeleteMedia: false,
-  isSearchLoading: false
+  isSearchLoading: false,
+  searchRevision: 0,
+  countsRequestId: 0,
+  statusRequestIds: {},
+  searchCounts: null,
+  dataRevision: 0
 });
 
 export const getters = {
@@ -176,14 +181,28 @@ export const mutations = {
 
   SET_SEARCH_TEXT(state, text) {
     state.filters.searchText = text;
+    state.searchRevision++;
+    state.loadingStatus = {};
+    state.searchCounts = null;
   },
 
-  SET_FILTER(state, { key, value }) {
-    state.filters[key] = value;
+  SET_SEARCH_COUNTS(state, counts) {
+    state.searchCounts = counts;
   },
 
-  CLEAR_SEARCH_TEXT(state) {
-    state.filters.searchText = null;
+  START_COUNTS_REQUEST(state) {
+    state.countsRequestId++;
+  },
+
+  REFRESH_TASK_PANELS(state) {
+    state.dataRevision++;
+  },
+
+  START_STATUS_REQUEST(state, statusId) {
+    state.statusRequestIds = {
+      ...state.statusRequestIds,
+      [statusId]: (state.statusRequestIds[statusId] || 0) + 1
+    };
   },
 
   SET_STATUS_GROUPS(state, groups) {
@@ -474,7 +493,7 @@ export const mutations = {
     const fromTasks = state.tasksByStatus[fromStatusId];
     if (fromTasks) {
       state.tasksByStatus[fromStatusId] = fromTasks.filter(
-        (t) => t.id !== taskId
+        (t) => String(t.id) !== String(taskId)
       );
     }
 
@@ -506,17 +525,15 @@ export const mutations = {
     if (!state.serverItemLengthByStatus[toStatusId]) {
       //statusGroupban is létrehozzuk az új státusz csoportot, ha még nem létezik
       if (!state.statusGroups[toStatusId]) {
-        state.statusGroups[toStatusId] = {
-          color: statusColor,
-          count: 1,
-          title: statusName
+        state.statusGroups = {
+          ...state.statusGroups,
+          [toStatusId]: { color: statusColor, count: 1, title: statusName }
         };
       }
 
-      state.serverItemLengthByStatus[toStatusId] = {
-        color: statusColor,
-        count: 1,
-        title: statusName
+      state.serverItemLengthByStatus = {
+        ...state.serverItemLengthByStatus,
+        [toStatusId]: { color: statusColor, count: 1, title: statusName }
       };
     } else {
       // Ha az új státusz csoport már létezik, növeljük a számlálót
@@ -525,24 +542,18 @@ export const mutations = {
 
       // Ha korábban 0-ra csökkent és töröltük a groupot, hozd vissza az első elemnél.
       if (!state.statusGroups[toStatusId]) {
-        state.statusGroups[toStatusId] = {
-          color: statusColor,
-          count: state.serverItemLengthByStatus[toStatusId].count,
-          title: statusName
+        state.statusGroups = {
+          ...state.statusGroups,
+          [toStatusId]: {
+            color: statusColor,
+            count: state.serverItemLengthByStatus[toStatusId].count,
+            title: statusName
+          }
         };
       } else {
         state.statusGroups[toStatusId].count =
           state.serverItemLengthByStatus[toStatusId].count;
       }
-    }
-    //Ha a számláló értéke 0, akkor eltávolítjuk a státusz csoportot
-    if (
-      state.serverItemLengthByStatus[fromStatusId] &&
-      state.serverItemLengthByStatus[fromStatusId].count === 0
-    ) {
-      const { [fromStatusId]: _, ...rest } = state.statusGroups;
-      state.statusGroups = rest;
-      delete state.serverItemLengthByStatus[fromStatusId];
     }
   },
 
@@ -560,28 +571,6 @@ export const mutations = {
           state.statusGroups[statusId].count - taskIds.length
         );
       }
-    }
-  },
-
-  REMOVE_GROUP_FROM_STATUS(state, statusId) {
-    if (!statusId) {
-      state.statusGroups = {};
-      state.tasksByStatus = {};
-      state.serverItemLengthByStatus = {};
-      return;
-    }
-
-    // Eltávolítjuk a státusz csoportot
-    const { [statusId]: _, ...rest } = state.statusGroups;
-    state.statusGroups = rest;
-
-    // Eltávolítjuk a státuszhoz tartozó taskokat
-    if (state.tasksByStatus[statusId]) {
-      delete state.tasksByStatus[statusId];
-    }
-
-    if (state.serverItemLengthByStatus[statusId]) {
-      delete state.serverItemLengthByStatus[statusId];
     }
   },
 
@@ -610,17 +599,6 @@ export const mutations = {
 
   SET_EXPANDED_ACCORDIONS(state, indices) {
     state.expandedAccordions = Array.isArray(indices) ? indices : [];
-  },
-
-  // Vuetify v-expansion-panels uses panel indices (numbers) for v-model
-  TOGGLE_ACCORDION(state, index) {
-    if (state.expandedAccordions.includes(index)) {
-      state.expandedAccordions = state.expandedAccordions.filter(
-        (i) => i !== index
-      );
-    } else {
-      state.expandedAccordions.push(index);
-    }
   }
 };
 
@@ -681,16 +659,25 @@ export const actions = {
   },
 
   async fetchTask(
-    { commit, rootState, state, dispatch },
-    { statusId, page, itemsPerPage, sortBy = null, sortDesc = false }
+    { commit, rootState, state },
+    {
+      statusId,
+      page,
+      itemsPerPage,
+      sortBy = null,
+      sortDesc = false,
+      filters = {}
+    }
   ) {
+    commit('START_STATUS_REQUEST', statusId);
+    const requestId = state.statusRequestIds[statusId];
+    const searchRevision = state.searchRevision;
+    const isCurrent = () =>
+      state.statusRequestIds[statusId] === requestId &&
+      state.searchRevision === searchRevision;
     commit('SET_LOADING_STATUS', { statusId, isLoading: true });
 
     try {
-      if (!state.filters.searchText) {
-        await dispatch('fetchInitialData');
-      }
-
       const token = rootState.token;
       const result = await APIPOST(
         'getTask',
@@ -700,14 +687,15 @@ export const actions = {
           itemsPerPage,
           sortBy,
           sortDesc,
-          filters: state.filters
+          filters: { ...filters, searchText: state.filters.searchText }
         },
         token
       );
 
+      if (!isCurrent()) return { success: false, stale: true };
       if (result.data.status === 200) {
-        let tasks = result.data.data || [];
-        let taskCount = result.data.pagination['totalCount'];
+        const tasks = result.data.data || [];
+        const taskCount = result.data.pagination.totalCount;
 
         if (statusId !== null && statusId !== undefined) {
           commit('SET_TASKS_FOR_STATUS', { statusId, tasks });
@@ -715,7 +703,7 @@ export const actions = {
           commit('UPDATE_STATUS_COUNT', { statusId, count: taskCount });
         }
 
-        return { success: true, tasks };
+        return { success: true, tasks, totalCount: taskCount };
       } else {
         return {
           success: false,
@@ -723,63 +711,68 @@ export const actions = {
         };
       }
     } catch (error) {
+      if (!isCurrent()) return { success: false, stale: true };
       console.error('Error fetching tasks:', error);
       return {
         success: false,
         message: 'Hiba történt az adatok betöltése során'
       };
     } finally {
-      commit('SET_LOADING_STATUS', { statusId, isLoading: false });
+      if (isCurrent()) {
+        commit('SET_LOADING_STATUS', { statusId, isLoading: false });
+      }
     }
   },
 
-  async setSearchText({ commit, dispatch, state }, text) {
+  async setSearchText({ commit, rootState, state }, text) {
+    if (state.filters.searchText !== (text || null)) {
+      commit('SET_SEARCH_TEXT', text || null);
+    }
+    const revision = state.searchRevision;
+    commit('START_COUNTS_REQUEST');
+    const requestId = state.countsRequestId;
+    const isCurrent = () =>
+      revision === state.searchRevision && requestId === state.countsRequestId;
     commit('SET_SEARCH_LOADING', true);
     try {
-      commit('SET_SEARCH_TEXT', text);
-      commit('REMOVE_GROUP_FROM_STATUS', null); // Minden státusz csoport és task eltávolítása a store-ból
-      const result = await dispatch('fetchTask', {
-        statusId: null,
-        page: null,
-        itemsPerPage: null
-      });
-      //serverItemLengthByStatus frissítése a kapott adatok alapján
-      if (result.success && result.tasks) {
-        const tasksByStatus = {};
-        result.tasks.forEach((task) => {
-          if (!tasksByStatus[task.status_exohu_id]) {
-            tasksByStatus[task.status_exohu_id] = [];
-          }
-          tasksByStatus[task.status_exohu_id].push(task);
-        });
-
-        const statusGroups = {};
-        Object.entries(tasksByStatus).forEach(([statusId, tasks]) => {
-          const statusMeta =
-            state.statuses.find((s) => String(s.id) === String(statusId)) ||
-            state.allowedStatuses.find(
-              (s) => String(s.id) === String(statusId)
-            );
-
-          statusGroups[statusId] = {
-            title: statusMeta?.name || 'Ismeretlen státusz',
-            color: statusMeta?.color || '#ccc',
-            count: tasks.length
-          };
-
-          commit('SET_SERVER_ITEM_LENGTH', {
-            statusId: statusId,
-            data: { count: tasks.length }
-          });
-          commit('SET_TASKS_FOR_STATUS', { statusId, tasks });
-        });
-
-        commit('SET_STATUS_GROUPS', statusGroups);
+      const result = await APIPOST(
+        'getTask',
+        {
+          statusId: null,
+          countsOnly: true,
+          filters: { searchText: text || null }
+        },
+        rootState.token
+      );
+      if (!isCurrent()) return { success: false, stale: true };
+      if (result.data.status !== 200) {
+        return {
+          success: false,
+          message: result.data.message || 'Hiba történt'
+        };
       }
+      const counts = Object.fromEntries(
+        result.data.data.map(({ statusId, count }) => [
+          String(statusId),
+          Number(count)
+        ])
+      );
+      commit('SET_SEARCH_COUNTS', text ? counts : null);
+      Object.keys(state.statusGroups).forEach((statusId) => {
+        if (!state.expandedAccordions.includes(statusId)) {
+          commit('UPDATE_STATUS_COUNT', {
+            statusId,
+            count: counts[statusId] || 0
+          });
+        }
+      });
+      return { success: true };
     } catch (error) {
+      if (!isCurrent()) return { success: false, stale: true };
       console.error('Error setting search text:', error);
+      return { success: false, message: 'Hiba történt a keresés során' };
     } finally {
-      commit('SET_SEARCH_LOADING', false);
+      if (isCurrent()) commit('SET_SEARCH_LOADING', false);
     }
   },
 
@@ -801,41 +794,19 @@ export const actions = {
     }
   },
 
-  async setFilter({ commit }, payload) {
-    try {
-      if (payload && Object.prototype.hasOwnProperty.call(payload, 'key')) {
-        commit('SET_FILTER', { key: payload.key, value: payload.value });
-        return;
-      }
-
-      if (payload && typeof payload === 'object') {
-        Object.entries(payload).forEach(([key, value]) => {
-          commit('SET_FILTER', { key, value });
-        });
-      }
-
-      //fetchTask meghívása a szűrő értékek alapján
-      await this.dispatch('task/tasks/fetchTask', {
-        statusId: payload.statusId ?? null,
-        page: payload.page ?? null,
-        itemsPerPage: payload.itemsPerPage ?? null,
-        sortBy: payload.sortBy ?? null,
-        sortDesc: payload.sortDesc ?? false
-      });
-    } catch (error) {
-      console.error('Error setting filter:', error);
-    }
+  clearSearchText({ dispatch }) {
+    return dispatch('setSearchText', null);
   },
 
-  async clearSearchText({ commit, dispatch }) {
-    commit('SET_SEARCH_LOADING', true);
-    try {
-      commit('CLEAR_SEARCH_TEXT');
-      await dispatch('fetchInitialData');
-    } catch (error) {
-      console.error('Error clearing search text:', error);
-    } finally {
-      commit('SET_SEARCH_LOADING', false);
+  async refreshAfterTaskChange({ commit, dispatch, state }) {
+    commit('REFRESH_TASK_PANELS');
+    const result = await dispatch('setSearchText', state.filters.searchText);
+    if (!result.success && !result.stale) {
+      dispatch(
+        'notification/addNotification',
+        { type: 'error', message: result.message, timeout: 5000 },
+        { root: true }
+      );
     }
   },
 
@@ -856,6 +827,7 @@ export const actions = {
 
       if (result.data.status === 200) {
         await dispatch('fetchInitialData');
+        await dispatch('refreshAfterTaskChange');
         return {
           success: true,
           data: result.data,
@@ -893,6 +865,7 @@ export const actions = {
 
       if (result.data.status === 200) {
         await dispatch('fetchInitialData');
+        await dispatch('refreshAfterTaskChange');
         return {
           success: true,
           data: result.data,
@@ -913,7 +886,7 @@ export const actions = {
     }
   },
 
-  async updateTask({ commit, rootState, state }, payload) {
+  async updateTask({ commit, dispatch, rootState, state }, payload) {
     try {
       const token = rootState.token;
       const result = await APIPOST('updateTask', payload, token);
@@ -965,6 +938,7 @@ export const actions = {
           }
         }
 
+        await dispatch('refreshAfterTaskChange');
         return { success: true, data: result.data };
       } else {
         return { success: false, message: result.data.message };
@@ -975,7 +949,7 @@ export const actions = {
     }
   },
 
-  async bulkUpdateTask({ commit, rootState, state }, payload) {
+  async bulkUpdateTask({ commit, dispatch, rootState, state }, payload) {
     try {
       const token = rootState.token;
       const result = await APIPOST('updateTaskInBatch', payload, token);
@@ -1015,6 +989,7 @@ export const actions = {
           });
         }
 
+        await dispatch('refreshAfterTaskChange');
         return { success: true, data: result.data };
       }
 

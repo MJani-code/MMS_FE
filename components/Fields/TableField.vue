@@ -4,11 +4,12 @@
       :loading="isLoading"
       v-model="selected"
       :expanded.sync="expandedChildRows"
-      :headers="headers"
+      :headers="sortableHeaders"
       :items="tasks"
       :server-items-length="serverItemsLength"
       :page="page"
       :items-per-page="itemsPerPage"
+      :footer-props="{ 'items-per-page-options': [5, 10, 15, 25, 50, 100] }"
       @update:page="$emit('update:page', $event)"
       @update:items-per-page="$emit('update:items-per-page', $event)"
       @update:options="handleOptionsUpdate"
@@ -188,6 +189,8 @@
               :placeholder="header.text"
               solo
               hide-details="auto"
+              @input="scheduleFilter(header.value)"
+              @blur="flushFilter(header.value)"
             />
             <v-text-field
               v-if="header.filterable && header.value === 'createdAt'"
@@ -222,7 +225,7 @@
               <v-row>
                 <v-col cols="4" md="4" sm="2">
                   <v-select
-                    v-model="filters['type']"
+                    v-model="filters['taskTypes']"
                     :items="taskTypes"
                     item-value="id"
                     item-text="name"
@@ -231,6 +234,8 @@
                     :placeholder="$t('tasks.filters.type')"
                     hide-details="auto"
                     multiple
+                    @input="scheduleFilter('taskTypes')"
+                    @blur="flushFilter('taskTypes')"
                   />
                 </v-col>
                 <v-col cols="4" md="4" sm="2">
@@ -239,6 +244,8 @@
                     :placeholder="$t('tasks.filters.zip')"
                     solo
                     hide-details="auto"
+                    @input="scheduleFilter('zip')"
+                    @blur="flushFilter('zip')"
                   />
                 </v-col>
                 <v-col cols="4" md="4" sm="2">
@@ -247,6 +254,8 @@
                     :placeholder="$t('tasks.filters.city')"
                     solo
                     hide-details="auto"
+                    @input="scheduleFilter('city')"
+                    @blur="flushFilter('city')"
                   />
                 </v-col>
               </v-row>
@@ -257,6 +266,8 @@
                     :placeholder="$t('tasks.filters.tofShopId')"
                     solo
                     hide-details="auto"
+                    @input="scheduleFilter('tof_shop_id')"
+                    @blur="flushFilter('tof_shop_id')"
                   />
                 </v-col>
                 <v-col cols="4" md="4" sm="2">
@@ -265,6 +276,8 @@
                     :placeholder="$t('tasks.filters.boxId')"
                     solo
                     hide-details="auto"
+                    @input="scheduleFilter('box_id')"
+                    @blur="flushFilter('box_id')"
                   />
                 </v-col>
                 <v-col cols="12" md="4" sm="2">
@@ -273,46 +286,56 @@
                     :placeholder="$t('tasks.filters.serial')"
                     solo
                     hide-details="auto"
+                    @input="scheduleFilter('serial')"
+                    @blur="flushFilter('serial')"
                   />
                 </v-col>
               </v-row>
               <v-row>
                 <v-col cols="6" md="4" sm="2">
                   <v-text-field
-                    v-model="filters.startDatePlan"
+                    v-model="filters.planned_delivery_dateFrom"
                     type="datetime-local"
                     class="datetime"
                     :label="$t('tasks.filters.fromPlanned')"
                     hide-details="auto"
+                    @input="scheduleFilter('planned_delivery_dateFrom')"
+                    @blur="flushFilter('planned_delivery_dateFrom')"
                   />
                 </v-col>
                 <v-col cols="6" md="4" sm="2">
                   <v-text-field
-                    v-model="filters.endDatePlan"
+                    v-model="filters.planned_delivery_dateTo"
                     type="datetime-local"
                     class="datetime"
                     :label="$t('tasks.filters.toPlanned')"
                     hide-details="auto"
+                    @input="scheduleFilter('planned_delivery_dateTo')"
+                    @blur="flushFilter('planned_delivery_dateTo')"
                   />
                 </v-col>
               </v-row>
               <v-row>
                 <v-col cols="6" md="4" sm="2">
                   <v-text-field
-                    v-model="filters.startDate"
+                    v-model="filters.delivery_dateFrom"
                     type="datetime-local"
                     class="datetime"
                     :label="$t('tasks.filters.fromActual')"
                     hide-details="auto"
+                    @input="scheduleFilter('delivery_dateFrom')"
+                    @blur="flushFilter('delivery_dateFrom')"
                   />
                 </v-col>
                 <v-col cols="6" md="4" sm="2">
                   <v-text-field
-                    v-model="filters.endDate"
+                    v-model="filters.delivery_dateTo"
                     type="datetime-local"
                     class="datetime"
                     :label="$t('tasks.filters.toActual')"
                     hide-details="auto"
+                    @input="scheduleFilter('delivery_dateTo')"
+                    @blur="flushFilter('delivery_dateTo')"
                   />
                 </v-col>
               </v-row>
@@ -323,14 +346,18 @@
                     :placeholder="$t('tasks.filters.createdBy')"
                     solo
                     hide-details="auto"
+                    @input="scheduleFilter('createdBy')"
+                    @blur="flushFilter('createdBy')"
                   />
                 </v-col>
                 <v-col cols="12" md="4" sm="2">
                   <v-text-field
-                    v-model="filters.createdAt"
+                    v-model="filters.createdAtFrom"
                     type="datetime-local"
                     solo
                     hide-details="auto"
+                    @input="scheduleFilter('createdAtFrom')"
+                    @blur="flushFilter('createdAtFrom')"
                   />
                 </v-col>
               </v-row>
@@ -829,6 +856,31 @@ export default {
       expandedChildRows: []
     };
   },
+  computed: {
+    sortableHeaders() {
+      const supported = [
+        'id',
+        'name',
+        'city',
+        'zip',
+        'address',
+        'box_id',
+        'tof_shop_id',
+        'status_exohu_id',
+        'status_by_exohu_id',
+        'status_exohu',
+        'location_type',
+        'planned_delivery_date',
+        'delivery_date',
+        'createdAt',
+        'createdBy'
+      ];
+      return this.headers.map((header) => ({
+        ...header,
+        sortable: header.sortable !== false && supported.includes(header.value)
+      }));
+    }
+  },
   mounted() {
     this.checkMobile();
     window.addEventListener('resize', this.checkMobile);
@@ -903,26 +955,17 @@ export default {
 
       if (
         hasLastSubmitted &&
-        this.lastSubmittedFilters[headerValue] === value
+        JSON.stringify(this.lastSubmittedFilters[headerValue]) ===
+          JSON.stringify(value)
       ) {
         return;
       }
 
-      const targetPage = 1;
-      if (this.page !== targetPage) {
-        this.$emit('update:page', targetPage);
-      }
-
-      this.$store.dispatch('task/tasks/setFilter', {
-        [headerValue]: value,
-        statusId: this.statusId,
-        itemsPerPage: this.itemsPerPage,
-        page: targetPage,
-        sortBy: this.sortBy,
-        sortDesc: this.sortDesc
-      });
-
-      this.lastSubmittedFilters[headerValue] = value;
+      this.lastSubmittedFilters = {
+        ...this.lastSubmittedFilters,
+        [headerValue]: Array.isArray(value) ? [...value] : value
+      };
+      this.$emit('update:filters', { ...this.lastSubmittedFilters });
     },
     checkLockerCondition(locker) {
       if (
@@ -1053,8 +1096,9 @@ export default {
         return;
       }
 
-      this.$store.dispatch('task/tasks/updateTask', {
+      const response = await this.$store.dispatch('task/tasks/updateTask', {
         id: selectedItem.id,
+        statusId: this.statusId,
         dbTable: header.dbTable,
         dbColumn: header.dbColumn,
         column: header.dbColumn,
@@ -1062,6 +1106,7 @@ export default {
         color: color,
         status_exohu: status_exohu
       });
+      if (!response.success) this.showNotification('error', response.message);
     },
     addLocker(header, item) {
       this.$store.dispatch('task/tasks/addLocker', {
