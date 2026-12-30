@@ -27,6 +27,14 @@ migration; the latter grants the route to roles with permission 17 without
 changing existing route grants. Master data and CoPQ category mappings must be
 populated before use. The CoPQ report is calculated from the source records.
 
+## Task accordion
+
+The task page requires the corresponding backend change to `getTask.php`,
+including its `countsOnly` request mode. Deploy the frontend and backend
+together. Run the focused frontend regression tests with
+`node --test tests/accordion-pagination.test.cjs`; the backend tests run with
+`php tests/task_pagination_test.php` from the backend repository.
+
 ## Special Directories
 
 You can create the following extra directories, some of which have special behaviors. Only `pages` is required; you can delete them if you don't want to use their functionality.

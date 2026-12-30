@@ -12,11 +12,13 @@
       />
       <v-expansion-panels v-model="expandedAccordions" multiple>
         <AccordionField
-          v-for="(group, statusId) in groupedTasks"
+          v-for="(group, statusId, index) in groupedTasks"
           :key="statusId"
+          v-show="!searchCounts || searchCounts[statusId] > 0"
           :ref="'accordion-' + statusId"
           :title="group.title"
           :status-id="statusId"
+          :is-expanded="expandedAccordions.includes(index)"
           :status-color="group.color"
           :server-items-length="
             tasks.serverItemLengthByStatus[statusId]?.count || 0
@@ -71,6 +73,7 @@ export default {
       storeCompanies: (state) => state.companies,
       storePriorities: (state) => state.priorities,
       serverItemLengthByStatus: (state) => state.serverItemLengthByStatus,
+      searchCounts: (state) => state.searchCounts,
       isSearchLoading: (state) => state.isSearchLoading
     }),
 
@@ -92,10 +95,17 @@ export default {
 
     expandedAccordions: {
       get() {
-        return this.$store.state.task.tasks.expandedAccordions;
+        const statusIds = Object.keys(this.groupedTasks);
+        return this.$store.state.task.tasks.expandedAccordions
+          .map((statusId) => statusIds.indexOf(statusId))
+          .filter((index) => index !== -1);
       },
       set(indices) {
-        this.$store.commit('task/tasks/SET_EXPANDED_ACCORDIONS', indices);
+        const statusIds = Object.keys(this.groupedTasks);
+        this.$store.commit(
+          'task/tasks/SET_EXPANDED_ACCORDIONS',
+          indices.map((index) => statusIds[index]).filter(Boolean)
+        );
       }
     },
 
@@ -132,6 +142,19 @@ export default {
   methods: {
     async fetchInitialData() {
       const result = await this.$store.dispatch('task/tasks/fetchInitialData');
+      if (!result.success) this.showNotification('error', result.message);
+      if (
+        result.success &&
+        this.$store.getters['task/tasks/getFilters'].searchText
+      ) {
+        const searchResult = await this.$store.dispatch(
+          'task/tasks/setSearchText',
+          this.$store.getters['task/tasks/getFilters'].searchText
+        );
+        if (!searchResult.success && !searchResult.stale) {
+          this.showNotification('error', searchResult.message);
+        }
+      }
     },
     turnOnLoading() {
       this.$store.commit('turnOnLoading');

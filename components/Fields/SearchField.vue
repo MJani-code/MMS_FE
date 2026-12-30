@@ -16,10 +16,11 @@
 export default {
   data() {
     return {
-      searchText: '',
+      searchText: this.$store.getters['task/tasks/getFilters'].searchText || '',
       debounceTimer: null,
       debounceMs: 1200,
-      lastSubmittedValue: null
+      lastSubmittedValue:
+        this.$store.getters['task/tasks/getFilters'].searchText || ''
     };
   },
   beforeDestroy() {
@@ -45,7 +46,7 @@ export default {
       }, this.debounceMs);
     },
 
-    submitSearch() {
+    async submitSearch() {
       if (this.debounceTimer) {
         clearTimeout(this.debounceTimer);
         this.debounceTimer = null;
@@ -63,11 +64,15 @@ export default {
 
       this.lastSubmittedValue = value;
       if (value) {
-        this.$store.dispatch('task/tasks/setSearchText', value);
+        const result = await this.$store.dispatch(
+          'task/tasks/setSearchText',
+          value
+        );
+        this.notifySearchError(result);
       }
     },
 
-    runClearSearch() {
+    async runClearSearch() {
       if (this.debounceTimer) {
         clearTimeout(this.debounceTimer);
         this.debounceTimer = null;
@@ -78,7 +83,19 @@ export default {
       }
 
       this.lastSubmittedValue = '';
-      this.$store.dispatch('task/tasks/clearSearchText', '');
+      const result = await this.$store.dispatch('task/tasks/clearSearchText');
+      this.notifySearchError(result);
+    },
+
+    notifySearchError(result) {
+      if (!result.success && !result.stale) {
+        this.lastSubmittedValue = null;
+        this.$store.dispatch('notification/addNotification', {
+          type: 'error',
+          message: result.message,
+          timeout: 5000
+        });
+      }
     },
 
     clear() {
