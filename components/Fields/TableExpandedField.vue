@@ -1,10 +1,15 @@
 <template>
-  <td :colspan="headers.length" class="table-expanded-field">
-    <v-card>
-      <v-tabs vertical>
+  <component
+    :is="mobile ? 'div' : 'td'"
+    :colspan="mobile ? undefined : headers.length"
+    class="table-expanded-field"
+    :class="{ 'mobile-task-expanded': mobile }"
+  >
+    <v-card :flat="mobile">
+      <v-tabs :vertical="!mobile" :show-arrows="mobile">
         <!-- Location Photos Tabs-->
         <v-tab class="location_photos_tab">
-          <v-icon v-if="isMobile">mdi-image-marker</v-icon>
+          <v-icon v-if="isMobile && !mobile">mdi-image-marker</v-icon>
           <span v-else>
             <v-icon>mdi-image-marker</v-icon>
             {{ $t('tasks.expanded.locationPhotosTab') }}</span
@@ -13,7 +18,7 @@
 
         <!-- Location Details Tabs-->
         <v-tab class="location_details_tab">
-          <v-icon v-if="isMobile">mdi-map-marker-alert</v-icon>
+          <v-icon v-if="isMobile && !mobile">mdi-map-marker-alert</v-icon>
           <span v-else>
             <v-icon>mdi-map-marker-alert</v-icon>
             {{ $t('tasks.expanded.taskDetailsTab') }}</span
@@ -22,7 +27,7 @@
 
         <!-- Fees Tabs-->
         <v-tab v-if="$store.getters['hasPermission']('6')" class="fees">
-          <v-icon v-if="isMobile">mdi-cash-check</v-icon>
+          <v-icon v-if="isMobile && !mobile">mdi-cash-check</v-icon>
           <span v-else>
             <v-icon>mdi-cash-check</v-icon>
             {{ $t('tasks.expanded.feesTab') }}</span
@@ -35,10 +40,10 @@
           v-bind:key="locker.id"
           class="locker_tab"
         >
-          <v-icon v-if="isMobile && locker.type === 'Master'"
+          <v-icon v-if="isMobile && !mobile && locker.type === 'Master'"
             >mdi-locker</v-icon
           >
-          <v-icon v-else-if="isMobile && locker.type === 'Slave'"
+          <v-icon v-else-if="isMobile && !mobile && locker.type === 'Slave'"
             >mdi-locker-multiple</v-icon
           >
           <span v-else>
@@ -84,7 +89,13 @@
               </v-col>
             </v-row>
             <v-row>
-              <v-col class="col-12 col-sm-3 col-md-3 col-lg-2 col-xl-2">
+              <v-col
+                cols="12"
+                :sm="mobile ? 12 : 3"
+                :md="mobile ? 12 : 3"
+                :lg="mobile ? 12 : 2"
+                :xl="mobile ? 12 : 2"
+              >
                 <template>
                   <form @submit.prevent="uploadTaskMedia(item)">
                     <v-file-input
@@ -118,7 +129,7 @@
         <!-- Location Details -->
         <v-tab-item class="location_details">
           <v-card flat>
-            <v-col cols="12" sm="3">
+            <v-col cols="12" :sm="mobile ? 12 : 3">
               <v-text-field
                 v-model="fixingMethod"
                 :label="$t('tasks.expanded.fixingMethod')"
@@ -192,7 +203,13 @@
 
         <!-- Fees -->
         <v-tab-item v-if="$store.getters['hasPermission']('6')" class="fees">
-          <v-col cols="12" sm="6" md="8" lg="8" xl="8">
+          <v-col
+            cols="12"
+            :sm="mobile ? 12 : 6"
+            :md="mobile ? 12 : 8"
+            :lg="mobile ? 12 : 8"
+            :xl="mobile ? 12 : 8"
+          >
             <FeesField
               :taskTypes="item.taskTypes"
               :taskFees="item.taskFees"
@@ -213,9 +230,16 @@
           v-bind:key="locker.id"
           class="locker_item"
         >
-          <v-col cols="12" sm="6" md="8" lg="8" xl="8">
+          <v-col
+            cols="12"
+            :sm="mobile ? 12 : 6"
+            :md="mobile ? 12 : 8"
+            :lg="mobile ? 12 : 8"
+            :xl="mobile ? 12 : 8"
+          >
             <LockerField
               :locker="locker"
+              :mobile="mobile"
               :taskId="item.id"
               :boxId="item.box_id"
               @verifyLocker="verifyLocker"
@@ -224,7 +248,7 @@
         </v-tab-item>
       </v-tabs>
     </v-card>
-  </td>
+  </component>
 </template>
 
 <script>
@@ -235,6 +259,7 @@ export default {
   components: { FeesField, LockerField },
   props: {
     item: Object,
+    mobile: Boolean,
     statusId: [String, Number],
     taskTypes: Array,
     headers: Array,
@@ -258,6 +283,7 @@ export default {
   },
   computed: {
     colClass() {
+      if (this.mobile) return 'col-6 col-sm-4';
       return this.isMobile
         ? 'col-5 col-md-3 col-lg-2 col-xl-2'
         : 'col-12 col-sm-2 col-md-3 col-lg-2 col-xl-2';
@@ -366,8 +392,35 @@ export default {
 
 <style>
 @media (max-width: 600px) {
-  .table-expanded-field {
+  .table-expanded-field:not(.mobile-task-expanded) {
     display: contents;
   }
+}
+</style>
+
+<style scoped>
+.mobile-task-expanded {
+  width: 100%;
+  min-width: 0;
+  padding: 0 16px 24px;
+}
+.mobile-task-expanded >>> .v-card,
+.mobile-task-expanded >>> .v-tabs,
+.mobile-task-expanded >>> .v-tabs-items,
+.mobile-task-expanded >>> .v-window,
+.mobile-task-expanded >>> .v-window-item {
+  min-width: 0;
+  max-width: 100%;
+}
+.mobile-task-expanded >>> .row {
+  margin: 0;
+}
+.mobile-task-expanded >>> .col,
+.mobile-task-expanded >>> [class*='col-'] {
+  min-width: 0;
+}
+.mobile-task-expanded >>> .v-list-item__subtitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>

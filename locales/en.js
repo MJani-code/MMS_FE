@@ -51,6 +51,21 @@ export default {
     unknownStatus: 'Unknown status',
     deleteConfirm: 'Are you sure you want to delete it?',
     filterPanel: 'Filters',
+    mobile: {
+      openStatus: 'Open tasks',
+      close: 'Back',
+      done: 'Done',
+      details: 'Photos and more details',
+      sort: 'Sort',
+      sortDirection: 'Sort direction',
+      selected: '{count} selected',
+      clearSelection: 'Clear selection',
+      selectTask: 'Select task {id}',
+      total: 'Total: {count}',
+      perPage: 'Per page',
+      from: 'From',
+      to: 'To'
+    },
     downloadTig: 'Download TIG',
     downloadTasks: 'Download Tasks',
     download: {
@@ -110,12 +125,7 @@ export default {
       itemAlreadyInList: 'This item is already in the list'
     },
     filters: {
-      allItems: 'All items',
-      adminActive: 'Active in admin',
-      adminInactive: 'Inactive in admin',
       all: 'All',
-      hasSerial: 'Has serial',
-      noSerial: 'No serial',
       type: 'Type',
       zip: 'Zip',
       city: 'City',

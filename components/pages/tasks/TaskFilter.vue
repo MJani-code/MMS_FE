@@ -1,57 +1,24 @@
 <template>
-  <v-row align="" justify="space-between">
-    <v-row align="center">
-      <v-col
-        v-if="$store.getters['hasPermission']('3')"
-        cols="12"
-        sm="12"
-        md="3"
-        lg="3"
-      >
-        <AddTaskField
-          v-if="$store.getters['hasPermission']('14')"
-          @uploadBatchTasks="uploadBatchTasks"
-          @createTask="createTask"
-        />
-      </v-col>
-    </v-row>
-    <v-col cols="12" sm="12" md="3" lg="3">
+  <div class="task-filter">
+    <div class="task-filter__actions">
+      <AddTaskField
+        v-if="
+          $store.getters['hasPermission']('3') &&
+          $store.getters['hasPermission']('14')
+        "
+        class="task-filter__add"
+        @uploadBatchTasks="uploadBatchTasks"
+        @createTask="createTask"
+      />
+      <DownloadField
+        v-if="$store.getters['hasPermission']('25')"
+        @downloadPoints="downloadPoints"
+      />
+    </div>
+    <div class="task-filter__search">
       <SearchField @search="search" />
-    </v-col>
-    <v-col cols="12" sm="12" md="3" lg="2">
-      <v-select
-        id="serialFilter"
-        v-model="selectedSerialFilter"
-        :items="serialFilterOptions"
-        label="Serial"
-        outlined
-      />
-    </v-col>
-    <v-col
-      v-if="$store.getters['hasPermission']('22')"
-      cols="12"
-      sm="12"
-      md="3"
-      lg="2"
-    >
-      <v-select
-        id="tofShopIdFilter"
-        v-model="selectedAdminFilter"
-        :items="adminFilterOptions"
-        label="Aktiv"
-        outlined
-      />
-    </v-col>
-    <v-col
-      v-if="$store.getters['hasPermission']('25')"
-      cols="12"
-      sm="12"
-      md="3"
-      lg="2"
-    >
-      <DownloadField @downloadPoints="downloadPoints" />
-    </v-col>
-  </v-row>
+    </div>
+  </div>
 </template>
 
 <script>
@@ -62,14 +29,6 @@ import DownloadField from '../../Fields/DownloadField.vue';
 export default {
   components: { SearchField, AddTaskField, DownloadField },
   props: {
-    adminFilterOptions: {
-      type: Array,
-      default: () => []
-    },
-    serialFilterOptions: {
-      type: Array,
-      default: () => []
-    },
     tasks: {
       type: Array,
       default: () => []
@@ -77,27 +36,6 @@ export default {
     downloadNewPoints: {
       type: Function,
       default: () => {}
-    }
-  },
-  data() {
-    return {
-      selectedAdminFilter: null,
-      selectedSerialFilter: null
-    };
-  },
-  computed: {},
-  watch: {
-    selectedAdminFilter: function () {
-      this.$emit('tofShopIdFilter', {
-        key: 'tofShopIdFilter',
-        value: this.selectedAdminFilter
-      });
-    },
-    selectedSerialFilter: function () {
-      this.$emit('serialFilter', {
-        key: 'serialFilter',
-        value: this.selectedSerialFilter
-      });
     }
   },
   methods: {
@@ -152,3 +90,53 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.task-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 16px;
+  margin-bottom: 16px;
+}
+.task-filter__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.task-filter__actions:empty {
+  display: none;
+}
+.task-filter__actions >>> .container {
+  width: auto;
+  padding: 0;
+}
+.task-filter__add >>> .row {
+  margin: 0;
+}
+.task-filter__search {
+  flex: 1 1 260px;
+  max-width: 400px;
+  min-width: 0;
+  margin-left: auto;
+}
+@media (max-width: 599px) {
+  .task-filter__actions {
+    width: 100%;
+  }
+  .task-filter__actions > * {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .task-filter__actions >>> .container,
+  .task-filter__actions >>> .v-btn {
+    width: 100%;
+  }
+  .task-filter__search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+</style>

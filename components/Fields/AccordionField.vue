@@ -1,13 +1,14 @@
 <template>
-  <v-expansion-panel
+  <component
+    :is="mobile ? 'div' : 'v-expansion-panel'"
     class="accordion"
-    :style="'borderLeft: 4px solid' + statusColor"
+    :style="mobile ? null : { borderLeft: '4px solid ' + statusColor }"
   >
-    <v-expansion-panel-header>
+    <v-expansion-panel-header v-if="!mobile">
       {{ title }}
       <span class="text-left ml-2">{{ serverItemsLength }}</span>
     </v-expansion-panel-header>
-    <v-expansion-panel-content>
+    <component :is="mobile ? 'div' : 'v-expansion-panel-content'">
       <TableField
         :statusId="statusId"
         :isLoading="isLoading"
@@ -25,6 +26,9 @@
         :server-items-length="serverItemsLength"
         :page="page"
         :items-per-page="itemsPerPage"
+        :mobile="mobile"
+        :mobile-task-id="mobileTaskId"
+        :mobile-filters-open="mobileFiltersOpen"
         @update:page="handlePageChange"
         @update:items-per-page="handleItemsPerPageChange"
         @update:sort="handleSortChange"
@@ -39,22 +43,38 @@
         @downloadTasks="downloadTasks"
         @verifyLocker="verifyLocker"
         @deletePhoto="deletePhoto"
+        @open-mobile-task="$emit('open-mobile-task', $event)"
+        @close-mobile-task="$emit('close-mobile-task')"
+        @open-mobile-filters="$emit('open-mobile-filters')"
+        @close-mobile-filters="$emit('close-mobile-filters')"
       />
-    </v-expansion-panel-content>
-  </v-expansion-panel>
+    </component>
+  </component>
 </template>
 
 <script>
 import { mapGetters } from 'vuex';
+import {
+  VExpansionPanel,
+  VExpansionPanelContent
+} from 'vuetify/lib/components/VExpansionPanel';
 
 export default {
   components: {
+    VExpansionPanel,
+    VExpansionPanelContent,
     TableField: () => import('./TableField.vue')
   },
   props: {
     title: String,
     statusId: [String, Number],
     isExpanded: Boolean,
+    mobile: Boolean,
+    mobileTaskId: {
+      type: [String, Number],
+      default: null
+    },
+    mobileFiltersOpen: Boolean,
     statusColor: {
       type: String,
       default: '#ccc'

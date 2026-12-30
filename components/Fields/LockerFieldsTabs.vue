@@ -1,5 +1,13 @@
 <template>
-  <v-col cols="12" sm="4" md="8" lg="11" xl="11" style="padding-top: unset">
+  <v-col
+    cols="12"
+    :sm="mobile ? 12 : 4"
+    :md="mobile ? 12 : 8"
+    :lg="mobile ? 12 : 11"
+    :xl="mobile ? 12 : 11"
+    :class="{ 'pa-0': mobile }"
+    style="padding-top: unset"
+  >
     <v-card :style="{ width: cardWidth }">
       <v-tabs v-model="tab" background-color="primary" dark show-arrows>
         <v-tab> {{ $t('tasks.lockerTabs.check') }} </v-tab>
@@ -234,6 +242,7 @@ import RepairReports from '../pages/tasks/RepairReports.vue';
 export default {
   components: { RepairReports },
   props: {
+    mobile: Boolean,
     locker: {
       type: Object,
       required: true
@@ -269,6 +278,7 @@ export default {
   }),
   computed: {
     cardWidth() {
+      if (this.mobile) return '100%';
       //kijelző szélességétől függően állítja a kártya szélességét
       return window.innerWidth < 600 ? '220px' : '100%';
     },

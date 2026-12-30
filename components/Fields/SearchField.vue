@@ -4,6 +4,7 @@
     :label="$t('tasks.searchLabel')"
     clear-icon="mdi-close-circle"
     clearable
+    hide-details
     outlined
     @input="onInput"
     @blur="submitSearch"

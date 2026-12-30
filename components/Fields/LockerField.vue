@@ -1,7 +1,8 @@
 <template>
-  <v-row>
+  <v-row :no-gutters="mobile">
     <FieldsLockerFieldsTabs
       :locker="locker"
+      :mobile="mobile"
       :taskId="taskId"
       :boxId="boxId"
       @updateLockerData="$emit('updateLockerData', $event)"
@@ -13,6 +14,7 @@
 <script>
 export default {
   props: {
+    mobile: Boolean,
     locker: {
       type: Object,
       required: true
